@@ -11,6 +11,7 @@ from .serializers import CustomerSerializer, DuePaymentSerializer
 
 logger = logging.getLogger("customers")
 
+
 @extend_schema_view(
     list=extend_schema(tags=["Customers (Bakir Khata)"]),
     create=extend_schema(tags=["Customers (Bakir Khata)"]),
@@ -49,23 +50,23 @@ class CustomerViewSet(viewsets.ModelViewSet):
         customer = self.get_object()
         serializer = DuePaymentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         amount_paid = serializer.validated_data["amount_paid"]
-        
+
         if amount_paid > customer.total_due:
             return Response(
                 {"success": False, "error": {"message": "Payment amount exceeds total due."}},
                 status=status.HTTP_400_BAD_REQUEST
             )
-            
+
         customer.total_due -= amount_paid
         customer.save()
-        
+
         logger.info(
-            "Due payment received: store=%s, customer=%s, amount=%s", 
+            "Due payment received: store=%s, customer=%s, amount=%s",
             request.store.name, customer.name, amount_paid
         )
-        
+
         return Response({
             "success": True,
             "message": f"Successfully paid {amount_paid}. Remaining due: {customer.total_due}",

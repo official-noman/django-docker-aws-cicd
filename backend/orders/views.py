@@ -24,7 +24,7 @@ class OrderViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retrie
     permission_classes = [IsAuthenticated, HasStoreAccess, SubscriptionIsActive]
     ordering_fields = ["created_at", "total_amount"]
     ordering = ["-created_at"]
-    
+
     def get_queryset(self):
         return Order.objects.filter(store=self.request.store).prefetch_related("items")
 
@@ -37,12 +37,12 @@ class OrderViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retrie
         write_serializer = self.get_serializer(data=request.data)
         write_serializer.is_valid(raise_exception=True)
         order = write_serializer.save()
-        
+
         logger.info(
             "Order %s created: store=%s total=%s method=%s",
             order.id, request.store.name, order.total_amount, order.payment_method
         )
-        
+
         # Read format for response
         read_serializer = OrderReadSerializer(order)
         return Response({

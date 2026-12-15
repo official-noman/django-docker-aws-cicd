@@ -1,6 +1,6 @@
 import logging
 from django.utils import timezone
-from django.db.models import Sum, Count, F
+from django.db.models import Sum, F
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -10,7 +10,12 @@ from drf_spectacular.utils import extend_schema, extend_schema_view
 
 from stores.permissions import HasStoreAccess, IsOwnerOrStockUpdate, IsStoreOwnerOrReadOnly, SubscriptionIsActive
 from .models import Category, GlobalProduct, StoreProduct
-from .serializers import CategorySerializer, GlobalProductSerializer, StoreProductSerializer, StoreProductCreateUpdateSerializer
+from .serializers import (
+    CategorySerializer,
+    GlobalProductSerializer,
+    StoreProductCreateUpdateSerializer,
+    StoreProductSerializer,
+)
 from .filters import StoreProductFilter
 from orders.models import Order, OrderItem
 from customers.models import Customer
@@ -28,7 +33,7 @@ logger = logging.getLogger("inventory")
 class CategoryViewSet(viewsets.ModelViewSet):
     serializer_class = CategorySerializer
     permission_classes = [IsAuthenticated, HasStoreAccess, IsStoreOwnerOrReadOnly, SubscriptionIsActive]
-    
+
     def get_queryset(self):
         return Category.objects.filter(store=self.request.store)
 
@@ -47,7 +52,7 @@ class GlobalProductViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = GlobalProduct.objects.all()
     serializer_class = GlobalProductSerializer
     permission_classes = [IsAuthenticated]
-    
+
     @extend_schema(tags=["Global Models"])
     @action(detail=False, methods=["get"], url_path="scan/(?P<barcode>[^/.]+)")
     def scan(self, request, barcode=None):
@@ -73,7 +78,7 @@ class StoreProductViewSet(viewsets.ModelViewSet):
     filterset_class = StoreProductFilter
     search_fields = ["name", "sku", "barcode"]
     ordering_fields = ["name", "stock_quantity"]
-    
+
     def get_queryset(self):
         qs = StoreProduct.objects.filter(store=self.request.store).select_related("category")
         if self.request.query_params.get("favorites") == "true":
@@ -96,7 +101,7 @@ class StoreProductViewSet(viewsets.ModelViewSet):
         if not prod:
             # Fallback advice
             return Response({
-                "success": False, 
+                "success": False,
                 "error": "Not registered in your store. Try global scan to auto-fill."
             }, status=404)
         return Response({"success": True, "data": StoreProductSerializer(prod).data})
@@ -124,7 +129,7 @@ class DashboardStatisticsView(APIView):
 
         # 3. Low stock products
         low_stock_products = StoreProduct.objects.filter(
-            store=store, 
+            store=store,
             is_active=True,
             stock_quantity__lte=F("low_stock_threshold")
         ).order_by("stock_quantity")[:10]
@@ -132,7 +137,7 @@ class DashboardStatisticsView(APIView):
         # 4. Top 5 Best-Selling Products This Month
         # Join OrderItem -> Order -> Store
         best_sellers_qs = OrderItem.objects.filter(
-            order__store=store, 
+            order__store=store,
             order__created_at__gte=month_start
         ).values('product__id', 'product_name').annotate(
             total_sold=Sum('quantity')
@@ -147,3 +152,39 @@ class DashboardStatisticsView(APIView):
                 "top_selling_products": list(best_sellers_qs)
             }
         })
+
+
+class HealthCheckView(APIView):
+    """
+    Liveness/readiness probe used by Docker, Nginx and the CD pipeline.
+    Returns 200 when the database and cache are reachable, 503 otherwise.
+    """
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = []
+
+    @extend_schema(tags=["System"])
+    def get(self, request):
+        from django.core.cache import cache
+        from django.db import connection
+
+        checks = {}
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+            checks["database"] = "ok"
+        except Exception as exc:  # pragma: no cover - depends on infra
+            logger.error("Health check: database unavailable: %s", exc)
+            checks["database"] = "error"
+        try:
+            cache.set("health-check", "ok", 5)
+            checks["cache"] = "ok" if cache.get("health-check") == "ok" else "error"
+        except Exception as exc:  # pragma: no cover - depends on infra
+            logger.error("Health check: cache unavailable: %s", exc)
+            checks["cache"] = "error"
+
+        healthy = all(v == "ok" for v in checks.values())
+        return Response(
+            {"status": "healthy" if healthy else "unhealthy", "checks": checks},
+            status=status.HTTP_200_OK if healthy else status.HTTP_503_SERVICE_UNAVAILABLE,
+        )

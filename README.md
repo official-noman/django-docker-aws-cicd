@@ -74,6 +74,13 @@ graph LR
 
 ---
 
+## ☁️ Deploying to AWS
+
+Every push to `main` is tested, built into a Docker image (GHCR) and deployed to an AWS EC2 instance by GitHub Actions.
+Step-by-step setup: **[DEPLOY_AWS.md](DEPLOY_AWS.md)**.
+
+---
+
 ## ⚙️ Local Setup & Installation
 
 To get the project running locally, ensure you have **Docker** and **Docker Compose** installed.

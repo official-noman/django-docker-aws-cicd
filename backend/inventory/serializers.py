@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Category, GlobalProduct, StoreProduct
 
+
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -32,10 +33,11 @@ class StoreProductCreateUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = StoreProduct
         fields = (
-            "name", "sku", "barcode", "description",
+            "id", "name", "sku", "barcode", "description",
             "cost_price", "selling_price", "stock_quantity", "low_stock_threshold",
             "category", "is_favorite", "is_active", "global_product"
         )
+        read_only_fields = ("id",)
 
     def validate_selling_price(self, value):
         if value < 0:

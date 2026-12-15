@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import transaction
 from rest_framework import serializers
 
@@ -26,39 +28,43 @@ class OrderCreateSerializer(serializers.Serializer):
     """
     items = OrderItemCreateSerializer(many=True, allow_empty=False)
     customer_id = serializers.UUIDField(required=False, allow_null=True)
-    discount = serializers.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-    paid_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    discount = serializers.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    paid_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     payment_method = serializers.ChoiceField(choices=PaymentMethod.choices, default=PaymentMethod.CASH)
 
     def validate(self, attrs):
         store = self.context["request"].store
         payment_method = attrs.get("payment_method")
         customer_id = attrs.get("customer_id")
-        
+
         if payment_method == PaymentMethod.DUE and not customer_id:
             raise serializers.ValidationError({"customer_id": "Customer is required for DUE payment types."})
-            
+
         if customer_id:
             # Verify customer belongs to store
             if not Customer.objects.filter(id=customer_id, store=store).exists():
                 raise serializers.ValidationError({"customer_id": "Invalid customer for this store."})
-                
+
         # Validate items
         products_info = []
         for item in attrs["items"]:
             prod = StoreProduct.objects.filter(id=item["product_id"], store=store).first()
             if not prod:
-                raise serializers.ValidationError({"items": f"Product UUID {item['product_id']} not found in your store."})
+                raise serializers.ValidationError(
+                    {"items": f"Product UUID {item['product_id']} not found in your store."}
+                )
             if not prod.is_active:
                 raise serializers.ValidationError({"items": f"Product {prod.name} is inactive."})
             if prod.stock_quantity < item["quantity"]:
-                raise serializers.ValidationError({"items": f"Insufficient stock for {prod.name}. Available: {prod.stock_quantity}."})
-                
+                raise serializers.ValidationError(
+                    {"items": f"Insufficient stock for {prod.name}. Available: {prod.stock_quantity}."}
+                )
+
             products_info.append({
                 "product": prod,
                 "quantity": item["quantity"]
             })
-            
+
         attrs["_validated_products"] = products_info
         return attrs
 
@@ -66,24 +72,24 @@ class OrderCreateSerializer(serializers.Serializer):
     def create(self, validated_data):
         store = self.context["request"].store
         store_user = self.context["request"].store_user
-        
+
         discount = validated_data.get("discount", 0)
         paid_amount = validated_data.get("paid_amount", 0)
         payment_method = validated_data.get("payment_method")
         customer_id = validated_data.get("customer_id")
-        
+
         subtotal = 0
         order_items_data = []
-        
+
         # 1. Process items, calculate subtotal, deduct stock
         for p_info in validated_data["_validated_products"]:
             prod = p_info["product"]
             qty = p_info["quantity"]
-            
+
             unit_price = prod.selling_price
             item_sub = unit_price * qty
             subtotal += item_sub
-            
+
             order_items_data.append(dict(
                 product=prod,
                 product_name=prod.name,
@@ -91,11 +97,11 @@ class OrderCreateSerializer(serializers.Serializer):
                 unit_price=unit_price,
                 subtotal=item_sub
             ))
-            
+
             # Deduct stock
             prod.stock_quantity -= qty
             prod.save(update_fields=["stock_quantity"])
-            
+
         total_amount = subtotal - discount
         due_amount = total_amount - paid_amount if (total_amount > paid_amount) else 0
 
@@ -111,17 +117,17 @@ class OrderCreateSerializer(serializers.Serializer):
             due_amount=due_amount,
             payment_method=payment_method
         )
-        
+
         # Bulk create items
         item_objects = [OrderItem(order=order, **i_data) for i_data in order_items_data]
         OrderItem.objects.bulk_create(item_objects)
-        
+
         # 3. Handle Bakir Khata (Customer Due)
         if due_amount > 0 and customer_id:
             customer = Customer.objects.get(id=customer_id)
             customer.total_due += due_amount
             customer.save(update_fields=["total_due"])
-            
+
         return order
 
 

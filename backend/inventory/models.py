@@ -28,7 +28,7 @@ class Category(models.Model):
 
 class GlobalProduct(models.Model):
     """
-    Super Admin managed global catalog. 
+    Super Admin managed global catalog.
     When scanned, auto-populates details for the tenant.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -52,24 +52,24 @@ class StoreProduct(models.Model):
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ForeignKey("stores.Store", on_delete=models.CASCADE, related_name="products")
-    
+
     global_product = models.ForeignKey(GlobalProduct, on_delete=models.SET_NULL, null=True, blank=True)
-    
+
     name = models.CharField(max_length=200)
     sku = models.CharField(max_length=50, blank=True, null=True, help_text="Local Store SKU")
     barcode = models.CharField(max_length=100, blank=True, default="")
     description = models.TextField(blank=True, default="")
-    
+
     cost_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     selling_price = models.DecimalField(max_digits=10, decimal_places=2)
     stock_quantity = models.IntegerField(default=0)
     low_stock_threshold = models.IntegerField(default=10)
-    
+
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
-    
+
     is_favorite = models.BooleanField(default=False, help_text="Show in quick-sell POS view")
     is_active = models.BooleanField(default=True)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

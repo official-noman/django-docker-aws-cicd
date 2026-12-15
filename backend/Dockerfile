@@ -55,4 +55,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:8000/api/health/ || exit 1
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "app.wsgi:application"]
+# GUNICORN_WORKERS lets small servers (e.g. a 1 GB EC2 t3.micro) run fewer workers
+ENV GUNICORN_WORKERS=3
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS} --timeout 120 --access-logfile - app.wsgi:application"]

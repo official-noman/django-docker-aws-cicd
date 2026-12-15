@@ -2,6 +2,7 @@ import django_filters
 from django.db import models as db_models
 from .models import StoreProduct
 
+
 class StoreProductFilter(django_filters.FilterSet):
     min_price = django_filters.NumberFilter(field_name="selling_price", lookup_expr="gte")
     max_price = django_filters.NumberFilter(field_name="selling_price", lookup_expr="lte")
@@ -11,7 +12,7 @@ class StoreProductFilter(django_filters.FilterSet):
     is_favorite = django_filters.BooleanFilter(field_name="is_favorite")
     low_stock = django_filters.BooleanFilter(method="filter_low_stock")
     barcode = django_filters.CharFilter(field_name="barcode", lookup_expr="exact")
-    
+
     class Meta:
         model = StoreProduct
         fields = [

@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from stores.models import Store, Subscription, StoreUser, StoreRole
-from inventory.models import Category, Product
+from inventory.models import Category, StoreProduct
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +180,7 @@ def another_category(store):
 @pytest.fixture
 def product(store, category):
     """Sample product — normal stock level."""
-    return Product.objects.create(
+    return StoreProduct.objects.create(
         store=store,
         name="Wireless Mouse",
         sku="ELEC-001",
@@ -188,7 +188,7 @@ def product(store, category):
         description="Ergonomic wireless mouse",
         cost_price=15.00,
         selling_price=29.99,
-        quantity=150,
+        stock_quantity=150,
         low_stock_threshold=10,
         category=category,
         is_active=True,
@@ -198,7 +198,7 @@ def product(store, category):
 @pytest.fixture
 def low_stock_product(store, category):
     """Product at low stock level."""
-    return Product.objects.create(
+    return StoreProduct.objects.create(
         store=store,
         name="USB Cable",
         sku="ELEC-002",
@@ -206,7 +206,7 @@ def low_stock_product(store, category):
         description="USB-C to USB-A cable",
         cost_price=3.00,
         selling_price=9.99,
-        quantity=3,
+        stock_quantity=3,
         low_stock_threshold=10,
         category=category,
         is_active=True,
@@ -216,14 +216,14 @@ def low_stock_product(store, category):
 @pytest.fixture
 def out_of_stock_product(store, category):
     """Product with zero stock."""
-    return Product.objects.create(
+    return StoreProduct.objects.create(
         store=store,
         name="HDMI Adapter",
         sku="ELEC-003",
         description="HDMI to DisplayPort adapter",
         cost_price=5.00,
         selling_price=14.99,
-        quantity=0,
+        stock_quantity=0,
         low_stock_threshold=5,
         category=category,
         is_active=True,
@@ -236,12 +236,12 @@ def other_store_product(another_store):
     cat = Category.objects.create(
         store=another_store, name="Other Category"
     )
-    return Product.objects.create(
+    return StoreProduct.objects.create(
         store=another_store,
         name="Invisible Product",
         sku="OTHER-001",
         cost_price=5.00,
         selling_price=10.00,
-        quantity=99,
+        stock_quantity=99,
         category=cat,
     )

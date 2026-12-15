@@ -81,7 +81,7 @@ class IsOwnerOrStockUpdate(BasePermission):
 
         # Staff can only update quantity-related fields
         if request.method == "PATCH":
-            allowed_fields = {"quantity"}
+            allowed_fields = {"stock_quantity"}
             update_fields = set(request.data.keys())
             return update_fields.issubset(allowed_fields)
 
