@@ -37,14 +37,13 @@ COPY --from=builder /install /usr/local
 # Copy project code
 COPY . .
 
-# Create directories for logs and static files
+# Collect static files, then hand everything (incl. the log files Django
+# creates while starting up here as root) to the non-root user
 RUN mkdir -p /app/logs /app/staticfiles \
+    && DJANGO_SETTINGS_MODULE=app.settings.production \
+       SECRET_KEY=build-placeholder \
+       python manage.py collectstatic --noinput \
     && chown -R django:django /app
-
-# Collect static files
-RUN DJANGO_SETTINGS_MODULE=app.settings.production \
-    SECRET_KEY=build-placeholder \
-    python manage.py collectstatic --noinput 2>/dev/null || true
 
 # Switch to non-root user
 USER django

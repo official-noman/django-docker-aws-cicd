@@ -36,13 +36,13 @@ services:
 
   web:
     image: ${WEB_IMAGE:-ghcr.io/official-noman/django-docker-aws-cicd}:${IMAGE_TAG:-latest}
-    command: >
-      sh -c "
+    command:
+      - sh
+      - -c
+      - >-
         python manage.py migrate --noinput &&
         python manage.py collectstatic --noinput &&
-        gunicorn --bind 0.0.0.0:8000 --workers $${GUNICORN_WORKERS:-2} --timeout 120
-                 --access-logfile - app.wsgi:application
-      "
+        exec gunicorn --bind 0.0.0.0:8000 --workers $${GUNICORN_WORKERS:-2} --timeout 120 --access-logfile - app.wsgi:application
     volumes:
       - static_volume:/app/staticfiles
     expose:

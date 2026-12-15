@@ -137,6 +137,10 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment: production
+    # Never run two deploys at once (e.g. a push and a manual run)
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: read   # lets the server pull the private image with this run's token
